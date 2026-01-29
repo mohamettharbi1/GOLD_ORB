@@ -125,6 +125,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateUI();
   }
 
 //+------------------------------------------------------------------+
@@ -159,9 +160,12 @@ void RiskManagementModule(void)
      {
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
-      if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+
+      if(capital > 0 && 100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
+        {
+         Print("Max Drawdown reached: ", 100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital), "%");
          execute_trade = false;
+        }
      }
 
 
@@ -267,3 +271,25 @@ void ExecuteOrders(void)
 
 
 //+------------------------------------------------------------------+
+
+//+------------------------------------------------------------------+
+//| //Operational Status Dashboard                                   |
+//+------------------------------------------------------------------+
+void UpdateUI()
+  {
+   string status = execute_trade ? "✅ ACTIVE" : "❌ STOPPED (Max Drawdown Hit)";
+   double current_drawdown = (capital > 0) ? 100 * ((AccountInfoDouble(ACCOUNT_BALANCE) - capital) / capital) : 0;
+
+   string dashboard = "--------------------------------------------\n";
+   dashboard += "📊 GOLD ORB EA - Status Dashboard\n";
+   dashboard += "--------------------------------------------\n";
+   dashboard += "Operation Status: " + status + "\n";
+   dashboard += "Account Balance: " + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + "\n";
+   dashboard += "Account Equity: " + DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY), 2) + "\n";
+   dashboard += "Current Drawdown: " + DoubleToString(current_drawdown, 2) + "%\n";
+   dashboard += "Max Drawdown Limit: " + DoubleToString(MaxEquityDrawdownPercent, 2) + "%\n";
+   dashboard += "Next Trade Volume: " + DoubleToString(TradeVolume, 2) + " lots\n";
+   dashboard += "--------------------------------------------\n";
+
+   Comment(dashboard);
+  }
