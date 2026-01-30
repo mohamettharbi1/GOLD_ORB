@@ -106,7 +106,7 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   return(INIT_SUCCEEDED);
   }
 
 
@@ -125,6 +125,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -160,8 +161,10 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+      {
+         Print("Max Drawdown Hit: ", 100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital), "%");
          execute_trade = false;
+      }
      }
 
 
@@ -267,3 +270,31 @@ void ExecuteOrders(void)
 
 
 //+------------------------------------------------------------------+
+
+//+------------------------------------------------------------------+
+//| Update Dashboard on Chart                                        |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+{
+   string status = execute_trade ? "🟢 TRADING" : "🔴 STOPPED";
+   double current_dd = capital > 0 ? 100 * (AccountInfoDouble(ACCOUNT_BALANCE) - capital) / capital : 0;
+   if (!execute_trade && current_dd < -MaxEquityDrawdownPercent) status += " (MAX DD HIT)";
+
+   string signalStr = "NONE";
+   if (indicator_2 == 11) signalStr = "BUY 📈";
+   else if (indicator_2 == 10) signalStr = "SELL 📉";
+
+   Comment(
+      "--------------------------------------------------\n",
+      "  GOLD ORB EA - v1.00 🎨\n",
+      "--------------------------------------------------\n",
+      "  Status: ", status, "\n",
+      "  Account: ", DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2), " ", AccountInfoString(ACCOUNT_CURRENCY), "\n",
+      "  Equity:  ", DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY), 2), "\n",
+      "  Current DD: ", DoubleToString(current_dd, 2), "%\n",
+      "  Max DD Limit: ", DoubleToString(MaxEquityDrawdownPercent, 2), "%\n",
+      "  Next Lot Size: ", DoubleToString(TradeVolume, 2), "\n",
+      "  Signal: ", signalStr, "\n",
+      "--------------------------------------------------\n"
+   );
+}
