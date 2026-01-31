@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "None";
 
 
 //Class objects
@@ -106,7 +107,7 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   return(INIT_SUCCEEDED);
   }
 
 
@@ -125,6 +126,8 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -159,9 +162,13 @@ void RiskManagementModule(void)
      {
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
-      if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+
+      double current_drawdown = 100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital);
+      if(current_drawdown < -1* MaxEquityDrawdownPercent)
+        {
+         Print("Max Equity Drawdown reached: ", DoubleToString(current_drawdown, 2), "%");
          execute_trade = false;
+        }
      }
 
 
@@ -251,7 +258,10 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "Opened Long Position";
+        }
      }
 
 
@@ -259,7 +269,10 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "Opened Short Position";
+        }
 
      }
 
@@ -267,3 +280,28 @@ void ExecuteOrders(void)
 
 
 //+------------------------------------------------------------------+
+//| OnDeinit Event Handler                                           |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   Comment("");
+  }
+
+//+------------------------------------------------------------------+
+//| Update Dashboard                                                 |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+  {
+   string status = execute_trade ? "✅ ACTIVE" : "❌ HALTED (Risk Management)";
+   string comment = "--------------------------------------------\n" +
+                    "🎨 GOLD ORB Dashboard\n" +
+                    "--------------------------------------------\n" +
+                    "Status: " + status + "\n" +
+                    "Last Event: " + last_event + "\n" +
+                    "Balance: " + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + "\n" +
+                    "Equity: " + DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY), 2) + "\n" +
+                    "Drawdown Limit: " + DoubleToString(MaxEquityDrawdownPercent, 2) + "%\n" +
+                    "Trade Volume: " + DoubleToString(TradeVolume, 2) + "\n" +
+                    "--------------------------------------------";
+   Comment(comment);
+  }
