@@ -1,0 +1,3 @@
+## 2024-06-03 - [MQL5 Dashboard and Resource Management]
+**Learning:** In MQL5 development, the `Comment()` function is a shared resource for displaying on-chart information. If multiple components (e.g., the main EA and included libraries) call `Comment()`, they will overwrite each other, causing flickering or loss of information. Centralizing chart feedback into a single `UpdateDashboard()` function in the main EA and redirecting feedback from libraries to a global state variable (like `last_event`) is essential for a stable and readable UI.
+**Action:** When implementing an on-chart dashboard in MQL5, always audit included libraries for competing `Comment()` calls and ensure `OnInit` returns `INIT_SUCCEEDED` to comply with terminal expectations.
