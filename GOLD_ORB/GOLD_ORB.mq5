@@ -7,7 +7,7 @@
 #property link      "https://www.mql5.com"
 #property version   "1.00"
 
-/* 
+/*
 Author: Ulysses O. Andulte
 Date Created: 10/26/2022
 */
@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "Initializing...";
 
 
 //Class objects
@@ -91,13 +92,13 @@ VirtualTradeInfo VTrade; //a class for storing virtual information: details on  
 // Event handler: Initialization
 int OnInit()
   {
-  
+
    //Initialize Price action object for default or user input
    pa.Init();
    pa.candle_composition = PriceActionORB_CandleComposition;
    pa.trades_per_day = MaxTradePerDay;
    pa.StartOfTradinghour_servertime = StartOfTradingHour_ServerTime;
-   
+
 
    //Initialize virtual trade environment
    tradevirtual.Init(VTrade);
@@ -106,7 +107,8 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   last_event = "EA Started Successfully";
+   return(INIT_SUCCEEDED);
   }
 
 
@@ -116,8 +118,8 @@ int OnInit()
 // Event handler: Execute each tick that will arrive from the server
 void OnTick()
   {
-   
-   
+
+
    RiskManagementModule();
    if(EnableTrail) TrailModule();
    if(pa.new_candle_check2())
@@ -125,6 +127,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -140,19 +143,19 @@ void OnTick()
 /////////////////////////////////////////////////////////////////////
 
 //+------------------------------------------------------------------+
-//| //Risk Management Module     
-//|      
-//|  **MonitoringVirtualPosition - Monitors and Closes virtual position 
+//| //Risk Management Module
+//|
+//|  **MonitoringVirtualPosition - Monitors and Closes virtual position
 //|                                and update virtualtrade information
-//|  
-                              
+//|
+
 //+------------------------------------------------------------------+
 void RiskManagementModule(void)
 
   {
-  
+
    //Virtual Equity Monitoring
-   MonitorVirtualPostion(VTrade); 
+   MonitorVirtualPostion(VTrade);
 
    //Setting Up Equity Trail, will stop executing order once hit, off by default if input is "0"
    if(MaxEquityDrawdownPercent!=0)
@@ -160,8 +163,11 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+        {
+         printf(DoubleToString(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital), 2));
          execute_trade = false;
+         last_event = "Max Drawdown Hit! Trading Stopped.";
+        }
      }
 
 
@@ -176,7 +182,7 @@ void RiskManagementModule(void)
       if(Slope_Equity_Flag == true && LossStreak_flag == false)
          execute_trade = true;
      }
-   
+
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
    TradeVolume = MoneyManagement(_Symbol,FixedVolume,MaxRiskPerTradePercent,StopLoss);
 
@@ -225,11 +231,11 @@ void IndicatorModule(void)
 
    //Price action indicator
    //outputs "11" for Long position signal and "10" for Short position signal
-   indicator_2 = pa.Open_Range_Breakout(); 
+   indicator_2 = pa.Open_Range_Breakout();
 
 
    // Moving Average indicator
-   MA100.Init(_Symbol,PERIOD_CURRENT,100,0,MODE_SMA,PRICE_CLOSE); 
+   MA100.Init(_Symbol,PERIOD_CURRENT,100,0,MODE_SMA,PRICE_CLOSE);
    double ma = MA100.Main(0); // get the value of the latest ma value wrt to latest candle
    iClose(_Symbol,_Period,1) > ma ? indicator_3 = true:indicator_3 = false; //compare the value with the candle
 
@@ -251,7 +257,10 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "Long Position Opened 🚀";
+        }
      }
 
 
@@ -259,11 +268,48 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "Short Position Opened 📉";
+        }
 
      }
 
   }
 
+
+//+------------------------------------------------------------------+
+//| //Dashboard Module                                               |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+  {
+   string status = execute_trade ? "✅ ACTIVE" : "❌ HALTED";
+   if(MaxEquityDrawdownPercent != 0 && !execute_trade)
+      status = "🛑 DRAWDOWN LIMIT REACHED";
+
+   string text = "--------------------------------------------------\n";
+   text += " 🎨 GOLD ORB DASHBOARD\n";
+   text += "--------------------------------------------------\n";
+   text += " Status: " + status + "\n";
+   text += " Account Balance: " + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + " " + AccountInfoString(ACCOUNT_CURRENCY) + "\n";
+   text += " High Water Mark: " + DoubleToString(capital, 2) + "\n";
+   text += " Current Risk/Trade: " + DoubleToString(MaxRiskPerTradePercent, 2) + "%\n";
+   text += " Trade Volume: " + DoubleToString(TradeVolume, 2) + " lots\n";
+   text += "--------------------------------------------------\n";
+   text += " Signals: " + (indicator_2 == 11 ? "BUY 📈" : (indicator_2 == 10 ? "SELL 📉" : "NONE ⏳")) + "\n";
+   text += " Last Event: " + last_event + "\n";
+   text += "--------------------------------------------------\n";
+
+   Comment(text);
+  }
+
+
+//+------------------------------------------------------------------+
+//| Event handler: Deinitialization                                  |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   Comment(""); // Clear chart comment
+  }
 
 //+------------------------------------------------------------------+
