@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "EA Started";
 
 
 //Class objects
@@ -88,6 +89,37 @@ VirtualTradeInfo VTrade; //a class for storing virtual information: details on  
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   Comment("");
+  }
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+  {
+   string status = execute_trade ? "✅ Active" : "⚠️ Disabled";
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double equity = AccountInfoDouble(ACCOUNT_EQUITY);
+   double drawdown = (capital > 0) ? (100 * (capital - equity) / capital) : 0;
+   if(drawdown < 0) drawdown = 0;
+
+   string dashboard = "🎨 Palette GOLD ORB Dashboard 🎨\n"
+                    + "--------------------------------\n"
+                    + "Status: " + status + "\n"
+                    + "Balance: " + DoubleToString(balance, 2) + "\n"
+                    + "Equity: " + DoubleToString(equity, 2) + "\n"
+                    + "Drawdown: " + DoubleToString(drawdown, 2) + "% (Limit: " + DoubleToString(MaxEquityDrawdownPercent, 2) + "%)\n"
+                    + "Last Event: " + last_event + "\n"
+                    + "--------------------------------";
+   Comment(dashboard);
+  }
+
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 // Event handler: Initialization
 int OnInit()
   {
@@ -106,7 +138,7 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   return(INIT_SUCCEEDED);
   }
 
 
@@ -125,6 +157,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -160,8 +193,11 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+        {
+         Print(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
          execute_trade = false;
+         last_event = "⚠️ Max Drawdown Hit! Trading Disabled.";
+        }
      }
 
 
@@ -249,17 +285,29 @@ void ExecuteOrders(void)
    if(indicator_2 == 11 && LongPosition)
      {
 
+      last_event = "🚀 Buy Signal Detected";
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
-      if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+      if(execute_trade)
+        {
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "✅ Long position opened";
+         else
+            last_event = "❌ Long position failed";
+        }
      }
 
 
    if(indicator_2 == 10 && ShortPosition)
      {
+      last_event = "🚀 Sell Signal Detected";
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
-      if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+      if(execute_trade)
+        {
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "✅ Short position opened";
+         else
+            last_event = "❌ Short position failed";
+        }
 
      }
 

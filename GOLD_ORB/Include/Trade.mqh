@@ -139,7 +139,6 @@ bool CTrade::OpenPosition(string pSymbol, ENUM_ORDER_TYPE pType, double pVolume,
 //Returns true if order is successfull and return false if its not
    if(checkCode == CHECK_RETCODE_OK)
      {
-      Comment(orderType," position opened at ",result.price," on ",pSymbol);
       return(true);
      }
    else
@@ -219,7 +218,6 @@ bool CTrade::OpenPending(string pSymbol,ENUM_ORDER_TYPE pType,double pVolume,dou
 
    if(checkCode == CHECK_RETCODE_OK)
      {
-      Comment(orderType," order opened at ",request.price," on ",pSymbol);
       return(true);
      }
    else
