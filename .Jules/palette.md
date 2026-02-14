@@ -1,0 +1,3 @@
+## 2024-05-23 - Visual Feedback and Logic Safety
+**Learning:** In MQL5 Expert Advisors, "silent halts" (where the EA stops trading without visual notification) are a major UX failure. Centralizing chart feedback into an `UpdateDashboard` function and using a `last_event` variable ensures the user always knows the EA's internal state. Additionally, using explicit curly braces for all conditional blocks, even single statements, is a critical safety pattern to prevent logic errors that could lead to unintended EA behavior.
+**Action:** Always implement a real-time on-chart dashboard and use explicit braces for any risk management or trade execution logic.
