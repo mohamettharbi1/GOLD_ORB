@@ -57,6 +57,7 @@ input int PriceActionORB_CandleComposition = 3;
 //Global Variables
 bool execute_trade;
 double capital;
+string last_event = "Initializing...";
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
@@ -106,7 +107,10 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+
+   last_event = "EA Started ✅";
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
   }
 
 
@@ -125,7 +129,39 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
+
+
+//+------------------------------------------------------------------+
+//| Event handler: Deinitialization                                  |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   Comment("");
+  }
+
+
+//+------------------------------------------------------------------+
+//| Update on-chart dashboard                                        |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+  {
+   string status = execute_trade ? "Active ✅" : "Halted ❌";
+   double current_drawdown = capital > 0 ? 100 * ((AccountInfoDouble(ACCOUNT_BALANCE) - capital) / capital) : 0;
+
+   string text = "GOLD ORB EA Dashboard\n";
+   text += "----------------------------------\n";
+   text += "EA Status: " + status + "\n";
+   text += "Account Balance: " + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + "\n";
+   text += "Equity Drawdown: " + DoubleToString(current_drawdown, 2) + "%\n";
+   text += "Max DD Limit: " + DoubleToString(MaxEquityDrawdownPercent, 2) + "%\n";
+   text += "Last Event: " + last_event + "\n";
+   text += "----------------------------------";
+
+   Comment(text);
+  }
+
 
 //+------------------------------------------------------------------+
 //|                                                                  |
@@ -160,8 +196,11 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
+        {
          printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
          execute_trade = false;
+         last_event = "❌ Drawdown Limit Hit!";
+        }
      }
 
 
@@ -172,9 +211,15 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
          execute_trade = false;
-      if(Slope_Equity_Flag == true && LossStreak_flag == false)
+         last_event = "📉 Loss Streak Detected!";
+        }
+      if(Slope_Equity_Flag == true && LossStreak_flag == false && !execute_trade)
+        {
          execute_trade = true;
+         last_event = "📈 Equity Recovering - Resuming";
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -248,19 +293,25 @@ void ExecuteOrders(void)
 //Buy/Sell Order: //Execute buy/sell orders given the indicators and user inputs if its enabled
    if(indicator_2 == 11 && LongPosition)
      {
-
+      last_event = "🟢 Long Signal Detected";
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "🚀 Long Order Executed";
+        }
      }
 
 
    if(indicator_2 == 10 && ShortPosition)
      {
+      last_event = "🔴 Short Signal Detected";
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
-
+         last_event = "🚀 Short Order Executed";
+        }
      }
 
   }
