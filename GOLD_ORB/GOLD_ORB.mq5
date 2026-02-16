@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event;
 
 
 //Class objects
@@ -106,7 +107,9 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   last_event = "EA Initialized";
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
   }
 
 
@@ -125,6 +128,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -160,8 +164,11 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+        {
+         Print("Drawdown limit hit: ", 100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
          execute_trade = false;
+         last_event = "❌ Drawdown Limit Hit!";
+        }
      }
 
 
@@ -251,7 +258,10 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "🚀 Long Order Executed";
+        }
      }
 
 
@@ -259,7 +269,10 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "🔴 Short Order Executed";
+        }
 
      }
 
@@ -267,3 +280,31 @@ void ExecuteOrders(void)
 
 
 //+------------------------------------------------------------------+
+
+//+------------------------------------------------------------------+
+//| //Dashboard Module                                               |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+  {
+   string status = execute_trade ? "Active ✅" : "Halted ❌";
+   string content = StringFormat(
+      "==== GOLD_ORB EA ====\n"
+      "Status: %s\n"
+      "Balance: %s\n"
+      "Max Drawdown: %.2f%%\n"
+      "Last Event: %s",
+      status,
+      DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2),
+      MaxEquityDrawdownPercent,
+      last_event
+   );
+   Comment(content);
+  }
+
+//+------------------------------------------------------------------+
+//| //Event handler: Deinitialization                                |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   Comment("");
+  }
