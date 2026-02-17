@@ -57,6 +57,7 @@ input int PriceActionORB_CandleComposition = 3;
 //Global Variables
 bool execute_trade;
 double capital;
+string last_event = "EA Initialized";
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
@@ -106,7 +107,17 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
+  }
+
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   Comment("");
   }
 
 
@@ -120,6 +131,7 @@ void OnTick()
    
    RiskManagementModule();
    if(EnableTrail) TrailModule();
+   UpdateDashboard();
    if(pa.new_candle_check2())
      {
       IndicatorModule();
@@ -138,6 +150,26 @@ void OnTick()
 /////////////////////////////////////////////////////////////////////
 //                     Functions
 /////////////////////////////////////////////////////////////////////
+
+//+------------------------------------------------------------------+
+//| //Update Dashboard Module                                        |
+//+------------------------------------------------------------------+
+void UpdateDashboard(void)
+  {
+   string status = execute_trade ? "Active ✅" : "Halted ❌";
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double dd = (capital > 0) ? 100 * ((balance - capital) / capital) : 0;
+
+   string comment = StringFormat(
+                       "==== GOLD_ORB Dashboard ====\n"+
+                       "Status: %s\n"+
+                       "Balance: %s\n"+
+                       "Max Drawdown: %.2f%%\n"+
+                       "Last Event: %s",
+                       status, DoubleToString(balance, 2), dd, last_event
+                    );
+   Comment(comment);
+  }
 
 //+------------------------------------------------------------------+
 //| //Risk Management Module     
@@ -160,8 +192,12 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+        {
+         printf(DoubleToString(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital), 2));
          execute_trade = false;
+         last_event = "❌ Drawdown Limit Hit!";
+         UpdateDashboard();
+        }
      }
 
 
@@ -172,9 +208,17 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
          execute_trade = false;
-      if(Slope_Equity_Flag == true && LossStreak_flag == false)
+         last_event = "⚠️ Loss Streak Hit";
+         UpdateDashboard();
+        }
+      if(Slope_Equity_Flag == true && LossStreak_flag == false && !execute_trade)
+        {
          execute_trade = true;
+         last_event = "✅ Trading Resumed";
+         UpdateDashboard();
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -248,19 +292,25 @@ void ExecuteOrders(void)
 //Buy/Sell Order: //Execute buy/sell orders given the indicators and user inputs if its enabled
    if(indicator_2 == 11 && LongPosition)
      {
-
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
-      if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+      if(execute_trade)
+        {
          trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "🚀 Long Order Executed";
+         UpdateDashboard();
+        }
      }
 
 
    if(indicator_2 == 10 && ShortPosition)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
-      if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+      if(execute_trade)
+        {
          trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
-
+         last_event = "🔴 Short Order Executed";
+         UpdateDashboard();
+        }
      }
 
   }
