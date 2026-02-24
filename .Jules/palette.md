@@ -1,0 +1,3 @@
+## 2024-05-22 - Preventing "Silent Halts" in Algorithmic Trading
+**Learning:** In automated trading systems, "silent halts"—where the system stops executing orders due to risk management constraints without clearly informing the user—create a poor and stressful user experience. Users need immediate, on-chart feedback to understand why the EA is no longer active (e.g., drawdown limit hit vs. losing streak active).
+**Action:** Always implement a real-time on-chart dashboard (using 'Comment()') and a 'last_event' log to communicate state changes, especially those triggered by background risk management modules.
