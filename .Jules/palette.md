@@ -1,0 +1,3 @@
+## 2025-02-27 - [Add on-chart dashboard for real-time status and risk monitoring]
+**Learning:** Expert Advisors often operate as "black boxes" for users. Providing a real-time on-chart dashboard using the `Comment()` function significantly improves UX by surfacing internal state (like drawdown halts and trade execution) directly onto the chart interface. This avoids "silent halts" where the user doesn't know why the EA isn't trading.
+**Action:** Always implement a central `UpdateDashboard()` function that aggregates critical status metrics and is called on every tick and state change. Use emojis for quick visual status checks (✅/❌).
