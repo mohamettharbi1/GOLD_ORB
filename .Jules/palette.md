@@ -1,0 +1,3 @@
+## 2025-05-15 - Expert Advisor "Silent Halts" and Dashboard Conflict
+**Learning:** In MQL5 Expert Advisors, risk management modules often halt trading silently (via boolean flags), which creates a poor UX where the user sees the EA is "Active" in MetaTrader but no trades occur. Additionally, `Comment()` is a singleton on the chart; if include libraries use it for temporary status, they will overwrite the main EA dashboard, causing flickering.
+**Action:** Always implement a dedicated `UpdateDashboard()` function in the main EA file and centralize state feedback there. Replace all `Comment()` calls in include files/libraries with `Print()` to preserve the integrity of the main dashboard.
