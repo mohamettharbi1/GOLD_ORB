@@ -1,0 +1,3 @@
+## 2025-05-14 - [Silent Halts and Visual Dashboard]
+**Learning:** Expert Advisors (EAs) can 'silent halt' due to logic errors or risk management triggers. Without a persistent on-chart dashboard, users may be unaware that the EA has stopped trading, leading to confusion and potential loss of opportunity. Centralizing feedback into a 'last_event' variable and a single 'UpdateDashboard' function is a robust UX pattern for MQL5 development.
+**Action:** Always implement a real-time on-chart dashboard using `Comment()` and ensure all state-changing events (drawdown hits, execution halts, successful orders) are visually communicated to the user immediately.
