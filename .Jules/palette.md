@@ -1,0 +1,3 @@
+## 2025-05-15 - [Real-time Status Dashboard]
+**Learning:** Providing immediate visual feedback on internal state changes (like drawdown halts or trade executions) in a trading Expert Advisor is critical for a good user experience. Without an on-chart dashboard, the EA appears as a "silent halt" box, leading to user confusion and mistrust.
+**Action:** Always implement a centralized `UpdateDashboard()` function that hooks into `OnInit`, `OnTick`, and key risk management events. Use the MQL5 `Comment()` function for a persistent, non-intrusive UI and include clear status indicators (e.g., emojis) for rapid visual assessment.
