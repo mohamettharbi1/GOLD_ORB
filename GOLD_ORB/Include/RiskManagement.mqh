@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|                                                 TradeVirtual.mqh |
+//|                                                 RiskManagement.mqh |
 //|                                              Playground Inc 2021 |
 //|                                             https://www.mql5.com |
 //+------------------------------------------------------------------+
@@ -8,7 +8,16 @@
 #property version   "1.00"
 
 
-
+//+------------------------------------------------------------------+
+//| Helper function to sum values in an array                        |
+//+------------------------------------------------------------------+
+double MathSum(double &array[])
+  {
+   double sum = 0;
+   for(int i = 0; i < ArraySize(array); i++)
+      sum += array[i];
+   return sum;
+  }
 
 
 
