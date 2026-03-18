@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "";
 
 
 //Class objects
@@ -106,7 +107,19 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   last_event = "EA Initialized ✅";
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
+  }
+
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment("");
   }
 
 
@@ -125,6 +138,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -159,9 +173,11 @@ void RiskManagementModule(void)
      {
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
-      if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+      if(100.0*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1.0 * MaxEquityDrawdownPercent)
+        {
+         if (execute_trade) last_event = "❌ Drawdown Limit Hit!";
          execute_trade = false;
+        }
      }
 
 
@@ -171,10 +187,14 @@ void RiskManagementModule(void)
       bool LossStreak_flag = LossStreakCounter(VTrade,3); //Lossing Streak Detection
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
-      if(LossStreak_flag)
+      if(LossStreak_flag) {
+         if (execute_trade) last_event = "❌ Loss Streak Detected!";
          execute_trade = false;
-      if(Slope_Equity_Flag == true && LossStreak_flag == false)
+      }
+      if(Slope_Equity_Flag == true && LossStreak_flag == false) {
+         if (!execute_trade) last_event = "📈 Equity Recovery Active";
          execute_trade = true;
+      }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -229,9 +249,10 @@ void IndicatorModule(void)
 
 
    // Moving Average indicator
-   MA100.Init(_Symbol,PERIOD_CURRENT,100,0,MODE_SMA,PRICE_CLOSE); 
+   MA100.Init(_Symbol,PERIOD_CURRENT,100,0,MODE_SMA,PRICE_CLOSE);
    double ma = MA100.Main(0); // get the value of the latest ma value wrt to latest candle
-   iClose(_Symbol,_Period,1) > ma ? indicator_3 = true:indicator_3 = false; //compare the value with the candle
+   if(ma > 0)
+      indicator_3 = (iClose(_Symbol,_Period,1) > ma);
 
   }
 
@@ -251,7 +272,8 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "🚀 Long Order Executed";
      }
 
 
@@ -259,10 +281,36 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "🚀 Short Order Executed";
 
      }
 
+  }
+
+
+//+------------------------------------------------------------------+
+//| //Update On-Chart Dashboard                                      |
+//+------------------------------------------------------------------+
+void UpdateDashboard(void)
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double drawdown = 0;
+   if(capital > 0)
+      drawdown = 100.0 * (capital - balance) / capital;
+
+   string status = (execute_trade) ? "Active ✅" : "Halted ❌";
+
+   string dashboard = StringFormat(
+                         "GOLD_ORB EA Dashboard\n" +
+                         "----------------------------\n" +
+                         "Status: %s\n" +
+                         "Balance: %.2f\n" +
+                         "Drawdown: %.2f%%\n" +
+                         "Last Event: %s",
+                         status, balance, (drawdown < 0 ? 0 : drawdown), last_event);
+
+   Comment(dashboard);
   }
 
 
