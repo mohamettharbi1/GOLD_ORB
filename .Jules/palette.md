@@ -1,0 +1,3 @@
+## 2025-05-15 - On-Chart Dashboards for MQL5 EAs
+**Learning:** In MetaTrader 5 Expert Advisors, the UI is often a "black box" once the EA is attached. Using the `Comment()` function combined with `StringFormat()` provides a lightweight, real-time on-chart dashboard that significantly improves transparency and user trust. Including emojis (✅, ❌, 🚀) and clear status indicators (Active/Halted) makes the operational state instantly recognizable.
+**Action:** For MQL5 projects, always implement a central `UpdateDashboard()` function called in `OnInit` and `OnTick`, and ensure `OnDeinit` clears the dashboard to prevent visual "ghosting" when the EA is removed.
