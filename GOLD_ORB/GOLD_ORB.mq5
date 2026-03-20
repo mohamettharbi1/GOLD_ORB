@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "EA Initialized";
 
 
 //Class objects
@@ -106,7 +107,17 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
+  }
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment("");
   }
 
 
@@ -125,6 +136,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -155,13 +167,20 @@ void RiskManagementModule(void)
    MonitorVirtualPostion(VTrade); 
 
    //Setting Up Equity Trail, will stop executing order once hit, off by default if input is "0"
-   if(MaxEquityDrawdownPercent!=0)
+   if(MaxEquityDrawdownPercent!=0 && execute_trade)
      {
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
-      if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+
+      double current_drawdown = 0;
+      if(capital > 0)
+         current_drawdown = 100.0 * (capital - AccountInfoDouble(ACCOUNT_BALANCE)) / capital;
+
+      if(current_drawdown > MaxEquityDrawdownPercent)
+        {
          execute_trade = false;
+         last_event = "❌ Drawdown Limit Hit!";
+        }
      }
 
 
@@ -172,9 +191,20 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
+         if(execute_trade) last_event = "📉 Loss Streak Active";
          execute_trade = false;
-      if(Slope_Equity_Flag == true && LossStreak_flag == false)
+        }
+
+      if(Slope_Equity_Flag == true && LossStreak_flag == false && !execute_trade)
+        {
          execute_trade = true;
+         last_event = "📈 Recovery Active";
+        }
+      else if (Slope_Equity_Flag == true && LossStreak_flag == true)
+        {
+          last_event = "Recovery Active 📈 (Waiting for Loss Streak)";
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -251,7 +281,10 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "🚀 Long Order Executed";
+        }
      }
 
 
@@ -259,10 +292,39 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
-
+        {
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "🚀 Short Order Executed";
+        }
      }
 
+  }
+
+//+------------------------------------------------------------------+
+//| Dashboard Update                                                 |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double drawdown = 0;
+   if(capital > 0)
+      drawdown = 100.0 * (capital - balance) / capital;
+   if(drawdown < 0) drawdown = 0;
+
+   string status = execute_trade ? "Active ✅" : "Halted ❌";
+
+   string dashboard = StringFormat(
+      "==== GOLD ORB DASHBOARD ====\n"+
+      "Status: %s\n"+
+      "Balance: %.2f\n"+
+      "Peak Capital: %.2f\n"+
+      "Drawdown: %.2f%%\n"+
+      "----------------------------\n"+
+      "Last Event: %s",
+      status, balance, capital, drawdown, last_event
+   );
+
+   Comment(dashboard);
   }
 
 
