@@ -1,0 +1,3 @@
+## 2024-05-17 - On-Chart Dashboard for MQL5 Expert Advisors
+**Learning:** Expert Advisors (EAs) in MetaTrader 5 often operate as "black boxes" without real-time feedback. Implementing an on-chart dashboard using the `Comment()` function and a `last_event` global variable significantly improves user trust and situational awareness by exposing the internal state (Active/Halted) and recent logic triggers (Drawdown Hit, Order Executed).
+**Action:** Always include a visual status dashboard and event logging for trading bots to ensure state changes (like risk-management halts) are immediately visible to the user.
