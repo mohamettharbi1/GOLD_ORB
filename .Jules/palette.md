@@ -1,0 +1,3 @@
+## 2025-05-15 - MQL5 UX Dashboard Stability
+**Learning:** In MQL5, the `Comment()` function is global to the chart. Calling it from within included libraries (like `Trade.mqh`) will overwrite the main Expert Advisor's dashboard, causing flickering or loss of status information. Additionally, `OnInit` MUST return an integer (like `INIT_SUCCEEDED`); returning a string causes a compilation error or immediate deinitialization.
+**Action:** Reserved `Comment()` exclusively for the main EA's `UpdateDashboard` function and replaced all library-level `Comment()` calls with `Print()`. Ensured `OnInit` returns `INIT_SUCCEEDED`.
