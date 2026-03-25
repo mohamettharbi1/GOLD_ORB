@@ -1,0 +1,3 @@
+## 2024-05-23 - [MQL5 Expert Advisor UX Dashboard]
+**Learning:** In MetaTrader 5 Expert Advisors, providing an on-chart dashboard via the `Comment()` function is the most effective way to prevent "silent halts" (where the EA stops trading due to risk management without notifying the user). To ensure the dashboard remains stable and flicker-free, all `Comment()` calls in included trade libraries must be replaced with `Print()` to the log, leaving `Comment()` exclusively for the main EA dashboard.
+**Action:** Use a global `last_event` string to track internal state changes and a dedicated `UpdateDashboard()` function called at the end of `OnInit()` and `OnTick()`. Ensure `OnDeinit()` clears the chart comment.
