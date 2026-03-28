@@ -1,0 +1,3 @@
+## 2025-05-15 - Enhancing Expert Advisor Visibility with On-Chart Dashboards
+**Learning:** In MetaTrader 5, the 'Comment()' function is a shared resource. If multiple modules use it, they will overwrite each other, causing flickering or loss of information. For a trading bot, 'silent halts' (where the EA stops trading without explaining why) are a major UX failure.
+**Action:** Always reserve 'Comment()' for a single, centralized dashboard in the main EA file. Refactor low-level 'Comment()' calls in library files to 'Print()' to avoid UI clobbering. Use emojis and clear status strings to communicate internal state changes (like risk management halts) to the user immediately.
