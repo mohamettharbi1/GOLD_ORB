@@ -1,0 +1,3 @@
+## 2025-05-15 - Expert Advisor On-Chart Dashboard Patterns
+**Learning:** In MQL5 development, visual feedback is traditionally limited to logs or simple on-chart comments. To provide a cohesive dashboard experience, it is essential to move internal library messages (like those in `Trade.mqh`) from `Comment()` to `Print()`. This prevents UI flickering and ensures that the main EA's dashboard remains the primary source of truth on the chart. Additionally, cleaning up on-chart graphics in `OnDeinit` is a critical professional touch to prevent visual clutter after the EA is removed.
+**Action:** Always verify if included libraries use `Comment()` and redirect them to `Print()` when building a custom dashboard. Always implement `OnDeinit` to clear chart comments.
