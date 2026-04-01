@@ -1,4 +1,3 @@
-//+------------------------------------------------------------------+
 //|                                               MQL5 Practice1.mq5 |
 //|                                              Playground Inc 2021 |
 //|                                             https://www.mql5.com |
@@ -60,6 +59,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "EA Initialized";
 
 
 //Class objects
@@ -106,7 +106,18 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
+  }
+
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment("");
   }
 
 
@@ -117,7 +128,6 @@ int OnInit()
 void OnTick()
   {
    
-   
    RiskManagementModule();
    if(EnableTrail) TrailModule();
    if(pa.new_candle_check2())
@@ -125,6 +135,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -155,13 +166,15 @@ void RiskManagementModule(void)
    MonitorVirtualPostion(VTrade); 
 
    //Setting Up Equity Trail, will stop executing order once hit, off by default if input is "0"
-   if(MaxEquityDrawdownPercent!=0)
+   if(MaxEquityDrawdownPercent!=0 && capital > 0)
      {
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
-      if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+      if(100.0*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1.0 * MaxEquityDrawdownPercent)
+        {
+         last_event = "❌ Drawdown Limit Hit!";
          execute_trade = false;
+        }
      }
 
 
@@ -172,9 +185,16 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
          execute_trade = false;
-      if(Slope_Equity_Flag == true && LossStreak_flag == false)
+         last_event = "📉 Loss Streak Active";
+        }
+
+      if(Slope_Equity_Flag == true && LossStreak_flag == false && execute_trade == false)
+        {
          execute_trade = true;
+         last_event = "📈 Recovery Active";
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -217,6 +237,33 @@ void TrailModule(void)
 
 
 //+------------------------------------------------------------------+
+//| UpdateDashboard - On-Chart HUD Display                           |
+//+------------------------------------------------------------------+
+void UpdateDashboard(void)
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double drawdown = 0;
+   if(capital > 0)
+      drawdown = 100.0 * (capital - balance) / capital;
+
+   string status_str = execute_trade ? "Active ✅" : "Halted ❌";
+
+   string dashboard = StringFormat(
+                         "======= GOLD_ORB EA =======\n"+
+                         "Status: %s\n"+
+                         "Balance: %.2f\n"+
+                         "Peak Capital: %.2f\n"+
+                         "Current DD: %.2f%%\n"+
+                         "---------------------------\n"+
+                         "Last Event: %s",
+                         status_str, balance, capital, drawdown, last_event
+                      );
+
+   Comment(dashboard);
+  }
+
+
+//+------------------------------------------------------------------+
 //| //Indicators Module                                              |
 //+------------------------------------------------------------------+
 void IndicatorModule(void)
@@ -248,10 +295,12 @@ void ExecuteOrders(void)
 //Buy/Sell Order: //Execute buy/sell orders given the indicators and user inputs if its enabled
    if(indicator_2 == 11 && LongPosition)
      {
-
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "🚀 Long Order Executed";
+        }
      }
 
 
@@ -259,8 +308,10 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
-
+        {
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "🚀 Short Order Executed";
+        }
      }
 
   }
