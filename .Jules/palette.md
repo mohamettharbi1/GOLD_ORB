@@ -1,0 +1,3 @@
+## 2025-05-15 - [MQL5 On-Chart Dashboard UX]
+**Learning:** On-chart visual dashboards using the MQL5 `Comment()` function are highly susceptible to flickering and being overwritten if any included library also uses `Comment()`. Additionally, "silent halts" in trading logic (e.g., risk management limits) create a poor user experience as the user is left wondering why no trades are being placed.
+**Action:** Replace all library-level `Comment()` calls with `Print()` to ensure the main EA dashboard has exclusive control over the chart's comment area. Always implement a status-based dashboard (Active/Halted) with a 'last_event' log to provide immediate, transparent feedback on the EA's operational state.
