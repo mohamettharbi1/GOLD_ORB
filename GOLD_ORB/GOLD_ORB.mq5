@@ -7,7 +7,7 @@
 #property link      "https://www.mql5.com"
 #property version   "1.00"
 
-/* 
+/*
 Author: Ulysses O. Andulte
 Date Created: 10/26/2022
 */
@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event;
 
 
 //Class objects
@@ -86,18 +87,44 @@ VirtualTradeInfo VTrade; //a class for storing virtual information: details on  
 
 //Working Code
 //+------------------------------------------------------------------+
+//| //Dashboard Update Module                                        |
+//+------------------------------------------------------------------+
+void UpdateDashboard(void)
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double drawdown = 0;
+   if(capital > 0)
+      drawdown = 100.0 * (capital - balance) / capital;
+
+   string status = execute_trade ? "Active ✅" : "Halted ❌";
+
+   string dashboard = StringFormat(
+                         "╔════════════ GOLD ORB DASHBOARD ════════════╗\n"
+                         "  Status: %s\n"
+                         "  Balance: %.2f\n"
+                         "  Peak Capital: %.2f\n"
+                         "  Current Drawdown: %.2f%%\n"
+                         "  Last Event: %s\n"
+                         "╚═══════════════════════════════════════════╝",
+                         status, balance, capital, drawdown, last_event
+                      );
+
+   Comment(dashboard);
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 // Event handler: Initialization
 int OnInit()
   {
-  
+
    //Initialize Price action object for default or user input
    pa.Init();
    pa.candle_composition = PriceActionORB_CandleComposition;
    pa.trades_per_day = MaxTradePerDay;
    pa.StartOfTradinghour_servertime = StartOfTradingHour_ServerTime;
-   
+
 
    //Initialize virtual trade environment
    tradevirtual.Init(VTrade);
@@ -106,9 +133,20 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+
+   last_event = "EA Initialized";
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment(""); // Clear chart comment
+  }
 
 //+------------------------------------------------------------------+
 //|                                                                  |
@@ -116,8 +154,8 @@ int OnInit()
 // Event handler: Execute each tick that will arrive from the server
 void OnTick()
   {
-   
-   
+
+
    RiskManagementModule();
    if(EnableTrail) TrailModule();
    if(pa.new_candle_check2())
@@ -125,6 +163,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -140,43 +179,53 @@ void OnTick()
 /////////////////////////////////////////////////////////////////////
 
 //+------------------------------------------------------------------+
-//| //Risk Management Module     
-//|      
-//|  **MonitoringVirtualPosition - Monitors and Closes virtual position 
+//| //Risk Management Module
+//|
+//|  **MonitoringVirtualPosition - Monitors and Closes virtual position
 //|                                and update virtualtrade information
-//|  
-                              
+//|
+
 //+------------------------------------------------------------------+
 void RiskManagementModule(void)
 
   {
-  
+
    //Virtual Equity Monitoring
-   MonitorVirtualPostion(VTrade); 
+   MonitorVirtualPostion(VTrade);
 
    //Setting Up Equity Trail, will stop executing order once hit, off by default if input is "0"
-   if(MaxEquityDrawdownPercent!=0)
+   if(MaxEquityDrawdownPercent != 0)
      {
-      if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
+      if(AccountInfoDouble(ACCOUNT_BALANCE) > capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
-      if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+
+      if(100.0 * (AccountInfoDouble(ACCOUNT_BALANCE) - capital) / capital < -1.0 * MaxEquityDrawdownPercent)
+        {
+         last_event = "❌ Drawdown Limit Hit!";
          execute_trade = false;
+        }
      }
 
 
    //This module will detect if Lossing streak ended depending on the input integer and if equity is recovering, upward
-   if(SlopeDetection || LossStreakCounter!=0)
+   if(SlopeDetection || LossStreakCounter != 0)
      {
-      bool LossStreak_flag = LossStreakCounter(VTrade,3); //Lossing Streak Detection
-      bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
+      bool LossStreak_flag = LossStreakCounter(VTrade, 3); //Lossing Streak Detection
+      bool Slope_Equity_Flag = CheckSlope(VTrade, 12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
          execute_trade = false;
-      if(Slope_Equity_Flag == true && LossStreak_flag == false)
+         last_event = "📉 Loss Streak Active";
+        }
+
+      if(Slope_Equity_Flag == true && LossStreak_flag == false && execute_trade == false)
+        {
          execute_trade = true;
+         last_event = "📈 Recovery Active";
+        }
      }
-   
+
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
    TradeVolume = MoneyManagement(_Symbol,FixedVolume,MaxRiskPerTradePercent,StopLoss);
 
@@ -225,11 +274,11 @@ void IndicatorModule(void)
 
    //Price action indicator
    //outputs "11" for Long position signal and "10" for Short position signal
-   indicator_2 = pa.Open_Range_Breakout(); 
+   indicator_2 = pa.Open_Range_Breakout();
 
 
    // Moving Average indicator
-   MA100.Init(_Symbol,PERIOD_CURRENT,100,0,MODE_SMA,PRICE_CLOSE); 
+   MA100.Init(_Symbol,PERIOD_CURRENT,100,0,MODE_SMA,PRICE_CLOSE);
    double ma = MA100.Main(0); // get the value of the latest ma value wrt to latest candle
    iClose(_Symbol,_Period,1) > ma ? indicator_3 = true:indicator_3 = false; //compare the value with the candle
 
@@ -248,19 +297,23 @@ void ExecuteOrders(void)
 //Buy/Sell Order: //Execute buy/sell orders given the indicators and user inputs if its enabled
    if(indicator_2 == 11 && LongPosition)
      {
-
-      tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
-      if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+      tradevirtual.Buy(VTrade, _Symbol, TradeVolume, StopLoss, TakeProfit);
+      if(execute_trade) //if this is false then the equity hits its maximum draw down as input by the user
+        {
+         if(trade.Buy(_Symbol, TradeVolume, StopLoss, TakeProfit))
+            last_event = "🚀 Long Order Executed";
+        }
      }
 
 
    if(indicator_2 == 10 && ShortPosition)
      {
-      tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
-      if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
-
+      tradevirtual.Sell(VTrade, _Symbol, TradeVolume, StopLoss, TakeProfit);
+      if(execute_trade) //if this is false then the equity hits its maximum draw down as input by the user
+        {
+         if(trade.Sell(_Symbol, TradeVolume, StopLoss, TakeProfit))
+            last_event = "🚀 Short Order Executed";
+        }
      }
 
   }
