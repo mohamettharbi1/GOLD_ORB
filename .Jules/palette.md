@@ -1,0 +1,3 @@
+## 2025-05-14 - Expert Advisor On-Chart Dashboard UX
+**Learning:** In MQL5 Expert Advisors, using `Comment()` provides a simple but effective on-chart dashboard. However, without a central update mechanism, multiple `Comment()` calls from different modules (like trade execution confirmations) cause flickering and overwrite the persistent status display. Cleaning up with `Comment("")` in `OnDeinit` is essential for a professional user experience.
+**Action:** Consolidate all on-chart UI into a single `UpdateDashboard()` function called at the end of event handlers, and redirect module-level `Comment()` calls to `Print()` (logs). Always implement `OnDeinit` to clear the UI.
