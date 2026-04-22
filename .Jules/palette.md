@@ -1,0 +1,3 @@
+## 2025-05-22 - On-chart Status Dashboard for MQL5 Expert Advisors
+**Learning:** In MQL5 development, Expert Advisors often operate "invisibly" in the background. State transitions (e.g., halting due to risk management) can be confusing for users if not visually communicated on the price chart. Using the `Comment()` function to create a persistent, real-time dashboard provides essential operational transparency.
+**Action:** Always implement a centralized `UpdateDashboard()` function that aggregates key metrics and the most recent system event, and ensure it's called on every tick and cleaned up in `OnDeinit`.
