@@ -1,0 +1,3 @@
+## 2025-05-14 - Centralized MQL5 On-Chart Dashboard
+**Learning:** MQL5 Expert Advisors lack a native UI, making operational transparency difficult. A centralized on-chart dashboard using 'Comment()' with emojis and clear status indicators (Active ✅/Halted ❌) provides critical real-time feedback. Flickering and overwriting are common issues when multiple libraries use 'Comment()'.
+**Action:** Centralize all visual feedback in a single 'UpdateDashboard' function. Redirect library-level feedback from 'Comment()' to 'Print()' to preserve dashboard stability. Always implement 'OnDeinit' to clear the chart comment area when the EA is removed.
