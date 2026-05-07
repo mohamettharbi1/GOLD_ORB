@@ -1,0 +1,3 @@
+## 2025-05-07 - Centralized On-Chart Dashboard for MQL5
+**Learning:** In MetaTrader 5 (MQL5), library-level calls to `Comment()` can cause visual flickering or overwrite the Expert Advisor's main UI. Centralizing the UI in an `UpdateDashboard()` function and redirecting library logs to `Print()` ensures a stable and professional user experience.
+**Action:** Always check for `Comment()` calls in included files when implementing a centralized on-chart dashboard. Use `Print()` for transient logs and `Comment()` exclusively for the main UI. Also, ensure `OnDeinit()` clears the chart to maintain a clean workspace for the user.
