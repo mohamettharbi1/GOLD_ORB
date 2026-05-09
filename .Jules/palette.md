@@ -1,0 +1,3 @@
+## 2025-05-07 - [MetaTrader Chart Dashboard Transparency]
+**Learning:** In MQL5 Expert Advisors, providing a "heads-up display" (HUD) on the chart via `Comment()` is critical for user transparency. Without it, users are left in the dark about why a bot might have stopped trading (e.g., drawdown limits or losing streaks). However, the chart comment is a global resource; library-level `Comment()` calls will overwrite the main EA dashboard, causing flickering and loss of information.
+**Action:** Always implement a centralized `UpdateDashboard()` function in the main EA. Redirect all library-level status messages from `Comment()` to `Print()` to ensure the on-chart HUD remains stable and informative.
