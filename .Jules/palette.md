@@ -1,0 +1,3 @@
+## 2025-05-07 - Necessity of On-Chart Transparency
+**Learning:** In MQL5 Expert Advisors, providing real-time feedback directly on the chart is crucial. Without it, the EA acts as a "black box," leaving traders uncertain about its current state, especially when it halts due to risk management limits. Emojis and clear status labels significantly improve the micro-UX by providing immediate visual cues.
+**Action:** Always implement a centralized on-chart dashboard using `Comment()` that summarizes key metrics (Balance, Drawdown) and the last significant event, while ensuring library-level logs are redirected to the Expert tab to avoid UI flickering.
