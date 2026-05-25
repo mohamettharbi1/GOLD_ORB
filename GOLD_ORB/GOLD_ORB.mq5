@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "System Initialized";
 
 
 //Class objects
@@ -106,7 +107,15 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   last_event = "System Ready \342\234\205";
+   UpdateDashboard();
+   return(INIT_SUCCEEDED);
+  }
+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment("");
   }
 
 
@@ -140,6 +149,27 @@ void OnTick()
 /////////////////////////////////////////////////////////////////////
 
 //+------------------------------------------------------------------+
+//| //Update Dashboard Module                                        |
+//+------------------------------------------------------------------+
+void UpdateDashboard(void)
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double drawdown = (capital > 0) ? 100.0 * (balance - capital) / capital : 0;
+   string status = execute_trade ? "Active \342\234\205" : "Halted \342\235\214";
+
+   string dashboard = "GOLD ORB DASHBOARD\n";
+   dashboard += "-------------------\n";
+   dashboard += "Status: " + status + "\n";
+   dashboard += "Balance: " + DoubleToString(balance, 2) + "\n";
+   dashboard += "Peak Capital: " + DoubleToString(capital, 2) + "\n";
+   dashboard += "Drawdown: " + DoubleToString(drawdown, 2) + "%\n";
+   dashboard += "Last Event: " + last_event;
+
+   Comment(dashboard);
+  }
+
+
+//+------------------------------------------------------------------+
 //| //Risk Management Module     
 //|      
 //|  **MonitoringVirtualPosition - Monitors and Closes virtual position 
@@ -159,9 +189,11 @@ void RiskManagementModule(void)
      {
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
-      if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+      if(100.0*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1.0 * MaxEquityDrawdownPercent)
+        {
+         last_event = "\360\237\223\211 Equity Drawdown Hit";
          execute_trade = false;
+        }
      }
 
 
@@ -172,15 +204,21 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
+         last_event = "\360\237\223\211 Loss Streak Active";
          execute_trade = false;
+        }
       if(Slope_Equity_Flag == true && LossStreak_flag == false)
+        {
+         if(!execute_trade) last_event = "Recovery Active \360\237\223\210";
          execute_trade = true;
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
    TradeVolume = MoneyManagement(_Symbol,FixedVolume,MaxRiskPerTradePercent,StopLoss);
 
-
+   UpdateDashboard();
   }
 
 
@@ -248,10 +286,15 @@ void ExecuteOrders(void)
 //Buy/Sell Order: //Execute buy/sell orders given the indicators and user inputs if its enabled
    if(indicator_2 == 11 && LongPosition)
      {
-
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+           {
+            last_event = "Order Placed \360\237\232\200";
+            UpdateDashboard();
+           }
+        }
      }
 
 
@@ -259,8 +302,13 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
-
+        {
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+           {
+            last_event = "Order Placed \360\237\232\200";
+            UpdateDashboard();
+           }
+        }
      }
 
   }
