@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "System Initialized";
 
 
 //Class objects
@@ -106,7 +107,8 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   last_event = "System Ready ✅";
+   return(INIT_SUCCEEDED);
   }
 
 
@@ -116,7 +118,7 @@ int OnInit()
 // Event handler: Execute each tick that will arrive from the server
 void OnTick()
   {
-   
+   UpdateDashboard();
    
    RiskManagementModule();
    if(EnableTrail) TrailModule();
@@ -130,6 +132,16 @@ void OnTick()
 //+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment("");
+  }
+
+
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
 //End of Program
 
 
@@ -138,6 +150,26 @@ void OnTick()
 /////////////////////////////////////////////////////////////////////
 //                     Functions
 /////////////////////////////////////////////////////////////////////
+
+//+------------------------------------------------------------------+
+//| //Dashboard Module                                               |
+//+------------------------------------------------------------------+
+void UpdateDashboard(void)
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double drawdown = (capital > 0) ? (100.0 * (balance - capital) / capital) : 0;
+   string status = execute_trade ? "Active ✅" : "Halted ❌";
+
+   string dashboard = "--- GOLD ORB EA DASHBOARD ---\n" +
+                      "Status: " + status + "\n" +
+                      "Balance: " + DoubleToString(balance, 2) + "\n" +
+                      "Capital: " + DoubleToString(capital, 2) + "\n" +
+                      "Drawdown: " + DoubleToString(drawdown, 2) + "%\n" +
+                      "Last Event: " + last_event;
+
+   Comment(dashboard);
+  }
+
 
 //+------------------------------------------------------------------+
 //| //Risk Management Module     
@@ -160,8 +192,10 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
-         printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+        {
+         last_event = "Drawdown Halted ❌";
          execute_trade = false;
+        }
      }
 
 
@@ -172,9 +206,15 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
+         if(execute_trade) last_event = "Streak Halted ❌";
          execute_trade = false;
+        }
       if(Slope_Equity_Flag == true && LossStreak_flag == false)
+        {
+         if(!execute_trade) last_event = "Recovery Active 📈";
          execute_trade = true;
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -251,7 +291,10 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "Order Placed 🚀";
+        }
      }
 
 
@@ -259,7 +302,10 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
+        {
          trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+         last_event = "Order Placed 🚀";
+        }
 
      }
 
