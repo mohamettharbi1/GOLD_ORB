@@ -60,6 +60,7 @@ double capital;
 int indicator_2;
 bool indicator_3;
 double TradeVolume = FixedVolume;
+string last_event = "System Initialized";
 
 
 //Class objects
@@ -106,7 +107,17 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+
+   last_event = "System Ready ✅";
+   UpdateDashboard();
+
+   return(INIT_SUCCEEDED);
+  }
+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment("");
   }
 
 
@@ -125,6 +136,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -160,8 +172,11 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
+        {
          printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
+         if(execute_trade) last_event = "Max Drawdown Hit ❌";
          execute_trade = false;
+        }
      }
 
 
@@ -172,9 +187,15 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
+         if(execute_trade) last_event = "Loss Streak Halted ❌";
          execute_trade = false;
+        }
       if(Slope_Equity_Flag == true && LossStreak_flag == false)
+        {
+         if(!execute_trade) last_event = "Recovery Active 📈";
          execute_trade = true;
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -251,7 +272,10 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "Order Placed 🚀";
+        }
      }
 
 
@@ -259,10 +283,35 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "Order Placed 🚀";
+        }
 
      }
 
+  }
+
+//+------------------------------------------------------------------+
+//| //Update Dashboard Module                                         |
+//+------------------------------------------------------------------+
+void UpdateDashboard(void)
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double drawdown = (capital > 0) ? (100.0 * (balance - capital) / capital) : 0;
+
+   string status = (execute_trade) ? "Active ✅" : "Halted ❌";
+
+   Comment("========================================\n",
+           "            GOLD ORB DASHBOARD          \n",
+           "========================================\n",
+           " Status:      ", status, "\n",
+           " Balance:     ", DoubleToString(balance, 2), "\n",
+           " Capital:     ", DoubleToString(capital, 2), " (Peak)\n",
+           " Drawdown:    ", DoubleToString(drawdown, 2), "%\n",
+           "----------------------------------------\n",
+           " Last Event:  ", last_event, "\n",
+           "========================================");
   }
 
 
