@@ -55,6 +55,7 @@ input int PriceActionORB_CandleComposition = 3;
 
 
 //Global Variables
+string last_event = "System Initialized";
 bool execute_trade;
 double capital;
 int indicator_2;
@@ -86,6 +87,27 @@ VirtualTradeInfo VTrade; //a class for storing virtual information: details on  
 
 //Working Code
 //+------------------------------------------------------------------+
+//| Dashboard Update                                                 |
+//+------------------------------------------------------------------+
+void UpdateDashboard()
+  {
+   double balance = AccountInfoDouble(ACCOUNT_BALANCE);
+   double dd = (capital > 0) ? (100.0 * (balance - capital) / capital) : 0;
+
+   string status_str = execute_trade ? "Active ✅" : "Halted ❌";
+
+   string out = "GOLD_ORB Dashboard\n";
+   out += "------------------\n";
+   out += "Status: " + status_str + "\n";
+   out += "Balance: " + DoubleToString(balance, 2) + "\n";
+   out += "Peak Capital: " + DoubleToString(capital, 2) + "\n";
+   out += "Drawdown: " + DoubleToString(dd, 2) + "%\n";
+   out += "Last Event: " + last_event;
+
+   Comment(out);
+  }
+
+//+------------------------------------------------------------------+
 //|                                                                  |
 //+------------------------------------------------------------------+
 // Event handler: Initialization
@@ -106,9 +128,19 @@ int OnInit()
    //Extra Variables (test cases)
    execute_trade = true;
    capital = AccountInfoDouble(ACCOUNT_BALANCE);
-   return("Initialization Success");
+   last_event = "System Ready ✅";
+   UpdateDashboard();
+   return(0);
   }
 
+//+------------------------------------------------------------------+
+//|                                                                  |
+//+------------------------------------------------------------------+
+// Event handler: Deinitialization
+void OnDeinit(const int reason)
+  {
+   Comment("");
+  }
 
 //+------------------------------------------------------------------+
 //|                                                                  |
@@ -125,6 +157,7 @@ void OnTick()
       IndicatorModule();
       ExecuteOrders();
      }
+   UpdateDashboard();
   }
 
 //+------------------------------------------------------------------+
@@ -160,8 +193,11 @@ void RiskManagementModule(void)
       if(AccountInfoDouble(ACCOUNT_BALANCE)>capital)
          capital = AccountInfoDouble(ACCOUNT_BALANCE);
       if(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital) < -1* MaxEquityDrawdownPercent)
+        {
          printf(100*((AccountInfoDouble(ACCOUNT_BALANCE) - capital)/capital));
          execute_trade = false;
+         last_event = "Halted ❌ (Max DD Hit)";
+        }
      }
 
 
@@ -172,9 +208,15 @@ void RiskManagementModule(void)
       bool Slope_Equity_Flag = CheckSlope(VTrade,12); // Slope Equity Monitoring
 
       if(LossStreak_flag)
+        {
          execute_trade = false;
+         last_event = "Halted ❌ (Loss Streak)";
+        }
       if(Slope_Equity_Flag == true && LossStreak_flag == false)
+        {
+         if(!execute_trade) last_event = "Recovery Active 📈";
          execute_trade = true;
+        }
      }
    
    //Dynamic Position Sizing Relative to port size, or FixedVolume for default if no input in MaxRiskPerTradePercent
@@ -251,7 +293,10 @@ void ExecuteOrders(void)
 
       tradevirtual.Buy(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Buy(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "Order Placed 🚀";
+        }
      }
 
 
@@ -259,7 +304,10 @@ void ExecuteOrders(void)
      {
       tradevirtual.Sell(VTrade,_Symbol,TradeVolume,StopLoss,TakeProfit);
       if(execute_trade)//if this is false then the equity hits its maximum draw down as input by the user
-         trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit);
+        {
+         if(trade.Sell(_Symbol,TradeVolume,StopLoss,TakeProfit))
+            last_event = "Order Placed 🚀";
+        }
 
      }
 
