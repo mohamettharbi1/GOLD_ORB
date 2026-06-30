@@ -1,0 +1,3 @@
+## 2025-05-23 - [Centralized On-Chart Dashboard for MQL5]
+**Learning:** In MQL5 Experts, providing real-time on-chart transparency is critical for a good user experience. Without it, the EA feels like a "black box," and users may not know why it isn't trading (e.g., drawdown limit hit). However, the global `Comment()` function is easily overwritten by library calls, so all library-level feedback must be redirected to the Expert log (`Print()`) to maintain a persistent dashboard.
+**Action:** Always implement a centralized dashboard in the EA's `OnTick` and redirect library-level `Comment()` calls to `Print()` to ensure UI persistence.
