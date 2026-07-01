@@ -1,0 +1,3 @@
+## 2025-05-23 - Centralized On-Chart Dashboard
+**Learning:** In MQL5 Expert Advisors, the `Comment()` function is global to the chart. Using it for a centralized dashboard requires redirecting library-level UI feedback (like trade execution messages) to the Expert logs via `Print()` to prevent overwriting or flickering of the primary dashboard. This significantly improves on-chart transparency and avoids a "black box" user experience.
+**Action:** When implementing an on-chart dashboard in MQL5, audit all included libraries for `Comment()` calls and redirect them to `Print()` or incorporate them into the central event feed.
